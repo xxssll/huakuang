@@ -1,0 +1,835 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FLV流播放与标注工具</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #1a2a6c, #b21f1f, #fdbb2d);
+            color: white;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 1200px;
+            width: 100%;
+            background: rgba(0, 0, 0, 0.7);
+            border-radius: 15px;
+            padding: 20px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+            margin-top: 20px;
+        }
+        
+        header {
+            text-align: center;
+            margin-bottom: 25px;
+        }
+        
+        h1 {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.5);
+        }
+        
+        .subtitle {
+            font-size: 1.2rem;
+            color: #ddd;
+        }
+        
+        .video-container {
+            position: relative;
+            width: 100%;
+            margin-bottom: 20px;
+            border-radius: 10px;
+            overflow: hidden;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.3);
+        }
+        
+        #videoElement {
+            width: 100%;
+            display: block;
+            background: #000;
+        }
+        
+        #overlayCanvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            cursor: crosshair;
+        }
+        
+        .menu-bar {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            background: rgba(0, 0, 0, 0.7);
+            padding: 15px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            transform: translateY(100%);
+            transition: transform 0.3s ease;
+            border-top: 1px solid rgba(255, 255, 255, 0.2);
+        }
+        
+        .video-container:hover .menu-bar {
+            transform: translateY(0);
+        }
+        
+        .draw-btn {
+            background: #4CAF50;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+            transition: all 0.3s;
+        }
+        
+        .draw-btn:hover {
+            background: #45a049;
+            transform: scale(1.05);
+        }
+        
+        .draw-btn.active {
+            background: #f44336;
+        }
+        
+        .status {
+            color: #4CAF50;
+            font-weight: bold;
+        }
+        
+        .instructions {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 15px;
+            border-radius: 10px;
+            margin-top: 20px;
+        }
+        
+        .instructions h3 {
+            margin-bottom: 10px;
+            color: #4CAF50;
+        }
+        
+        .instructions ul {
+            list-style-type: none;
+            padding-left: 10px;
+        }
+        
+        .instructions li {
+            margin-bottom: 8px;
+            padding-left: 20px;
+            position: relative;
+        }
+        
+        .instructions li:before {
+            content: "•";
+            color: #4CAF50;
+            position: absolute;
+            left: 0;
+        }
+        
+        .point-counter {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .point-display {
+            background: rgba(255, 255, 255, 0.2);
+            padding: 5px 10px;
+            border-radius: 20px;
+            font-weight: bold;
+        }
+        
+        .controls {
+            display: flex;
+            gap: 15px;
+            align-items: center;
+        }
+        
+        .clear-btn, .video-source-btn {
+            background: #ff9800;
+            color: white;
+            border: none;
+            padding: 8px 15px;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        
+        .clear-btn:hover, .video-source-btn:hover {
+            background: #e68900;
+        }
+        
+        .video-source-btn {
+            background: #2196F3;
+        }
+        
+        .video-source-btn:hover {
+            background: #0b7dda;
+        }
+        
+        .url-input-container {
+            display: flex;
+            gap: 10px;
+            margin-top: 15px;
+            align-items: center;
+        }
+        
+        .url-input {
+            flex: 1;
+            padding: 10px;
+            border-radius: 5px;
+            border: 1px solid #ccc;
+            font-size: 16px;
+            background: rgba(255, 255, 255, 0.9);
+            color: #333;
+        }
+        
+        .url-submit-btn {
+            background: #4CAF50;
+            color: white;
+            border: none;
+            padding: 10px 15px;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+        
+        .url-submit-btn:hover {
+            background: #45a049;
+        }
+        
+        .video-source-section {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+        }
+        
+        .video-source-section h3 {
+            margin-bottom: 10px;
+            color: #4CAF50;
+        }
+        
+        .sample-urls {
+            margin-top: 10px;
+            font-size: 0.9rem;
+            color: #ccc;
+        }
+        
+        .sample-urls ul {
+            list-style-type: none;
+            padding-left: 10px;
+            margin-top: 5px;
+        }
+        
+        .sample-urls li {
+            margin-bottom: 5px;
+            padding-left: 15px;
+            position: relative;
+        }
+        
+        .sample-urls li:before {
+            content: "→";
+            position: absolute;
+            left: 0;
+        }
+        
+        .connection-status {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-left: 15px;
+        }
+        
+        .status-indicator {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: #f44336;
+        }
+        
+        .status-indicator.connected {
+            background: #4CAF50;
+        }
+        
+        .debug-info {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 15px;
+            border-radius: 10px;
+            margin-top: 20px;
+            font-family: monospace;
+            font-size: 14px;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+        
+        .debug-info h3 {
+            margin-bottom: 10px;
+            color: #4CAF50;
+        }
+        
+        .debug-log {
+            color: #ddd;
+        }
+        
+        .debug-error {
+            color: #ff6b6b;
+        }
+        
+        .debug-success {
+            color: #4CAF50;
+        }
+        
+        .flv-controls {
+            display: flex;
+            gap: 10px;
+            margin-top: 10px;
+        }
+        
+        .flv-btn {
+            background: #9C27B0;
+            color: white;
+            border: none;
+            padding: 8px 15px;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        
+        .flv-btn:hover {
+            background: #7B1FA2;
+        }
+        
+        .form-group {
+            margin-bottom: 15px;
+        }
+        
+        .form-label {
+            display: block;
+            margin-bottom: 5px;
+            color: #4CAF50;
+            font-weight: bold;
+        }
+        
+        @media (max-width: 768px) {
+            .container {
+                padding: 15px;
+            }
+            
+            h1 {
+                font-size: 2rem;
+            }
+            
+            .controls {
+                flex-direction: column;
+                gap: 10px;
+            }
+            
+            .menu-bar {
+                flex-direction: column;
+                gap: 15px;
+            }
+            
+            .url-input-container {
+                flex-direction: column;
+            }
+            
+            .flv-controls {
+                flex-direction: column;
+            }
+        }
+    </style>
+    <!-- 引入flv.js库 -->
+    <script src="https://cdn.jsdelivr.net/npm/flv.js@latest/dist/flv.min.js"></script>
+</head>
+<body>
+    <header>
+        <h1>FLV流播放与标注工具</h1>
+        <p class="subtitle">基于flv.js的FLV流播放 + 完整标注功能</p>
+    </header>
+    
+    <div class="container">
+        <div class="video-source-section">
+            <h3>FLV流设置</h3>
+            <div class="form-group">
+                <label class="form-label" for="flvUrl">FLV流地址</label>
+                <input type="text" id="flvUrl" class="url-input" value="http://202.114.18.101/live/test.live.flv" placeholder="输入FLV流地址">
+            </div>
+            
+            <div class="flv-controls">
+                <button id="startFlvBtn" class="flv-btn">播放FLV流</button>
+                <button id="stopFlvBtn" class="flv-btn">停止播放</button>
+                <div class="connection-status">
+                    <div id="statusIndicator" class="status-indicator"></div>
+                    <span id="connectionStatus">未连接</span>
+                </div>
+            </div>
+            
+            <div class="sample-urls">
+                <p>使用说明:</p>
+                <ul>
+                    <li>确保FLV流服务已启动（例如ZLMediaKit）</li>
+                    <li>输入FLV流地址，例如: http://服务器地址:端口/应用名/流ID.live.flv</li>
+                    <li>点击"播放FLV流"开始播放</li>
+                    <li>播放成功后使用标注功能</li>
+                </ul>
+            </div>
+        </div>
+        
+        <div class="video-container">
+            <video id="videoElement" controls muted></video>
+            <canvas id="overlayCanvas"></canvas>
+            <div class="menu-bar">
+                <div class="controls">
+                    <button id="drawBtn" class="draw-btn">开始绘制</button>
+                    <button id="clearBtn" class="clear-btn">清除绘制</button>
+                </div>
+                <div class="point-counter">
+                    <span>已选点数:</span>
+                    <div id="pointCount" class="point-display">0/10</div>
+                </div>
+                <div id="status" class="status">准备就绪</div>
+            </div>
+        </div>
+        
+        <div class="debug-info">
+            <h3>连接状态信息</h3>
+            <div id="debugLog"></div>
+        </div>
+        
+        <div class="instructions">
+            <h3>使用说明</h3>
+            <ul>
+                <li>输入FLV流地址并点击播放</li>
+                <li>flv.js会自动解码FLV流并在浏览器中播放</li>
+                <li>将鼠标悬停在视频上方以显示底部菜单</li>
+                <li>点击"开始绘制"按钮进入绘制模式</li>
+                <li>在视频上点击左键添加多边形顶点（最多10个）</li>
+                <li>移动鼠标可预览已有点与鼠标位置组成的图形</li>
+                <li>点击右键可提前完成多边形绘制</li>
+                <li>点击"清除绘制"可重新开始</li>
+            </ul>
+        </div>
+    </div>
+
+    <script>
+        // 获取DOM元素
+        const videoElement = document.getElementById('videoElement');
+        const overlayCanvas = document.getElementById('overlayCanvas');
+        const overlayCtx = overlayCanvas.getContext('2d');
+        const drawBtn = document.getElementById('drawBtn');
+        const clearBtn = document.getElementById('clearBtn');
+        const statusDisplay = document.getElementById('status');
+        const pointCountDisplay = document.getElementById('pointCount');
+        const flvUrlInput = document.getElementById('flvUrl');
+        const startFlvBtn = document.getElementById('startFlvBtn');
+        const stopFlvBtn = document.getElementById('stopFlvBtn');
+        const statusIndicator = document.getElementById('statusIndicator');
+        const connectionStatus = document.getElementById('connectionStatus');
+        const debugLog = document.getElementById('debugLog');
+        
+        // 绘制状态
+        let isDrawing = false;
+        let points = [];
+        const maxPoints = 10;
+        let tempPoint = null;
+        
+        // FLV播放器实例
+        let flvPlayer = null;
+        
+        // 添加调试日志
+        function addDebugLog(message, type = 'info') {
+            const timestamp = new Date().toLocaleTimeString();
+            const logEntry = document.createElement('div');
+            logEntry.className = `debug-${type}`;
+            logEntry.textContent = `[${timestamp}] ${message}`;
+            debugLog.appendChild(logEntry);
+            debugLog.scrollTop = debugLog.scrollHeight;
+            if (debugLog.children.length > 50) {
+                debugLog.removeChild(debugLog.firstChild);
+            }
+            console.log(`[DEBUG] ${message}`);
+        }
+        
+        // 更新连接状态
+        function updateConnectionStatus(connected, message) {
+            if (connected) {
+                statusIndicator.classList.add('connected');
+            } else {
+                statusIndicator.classList.remove('connected');
+            }
+            connectionStatus.textContent = message;
+            statusDisplay.textContent = message;
+        }
+        
+        // 使用FLV播放流
+        function playWithFlv() {
+            const flvUrl = flvUrlInput.value.trim();
+            
+            if (!flvUrl) {
+                alert('请输入FLV流地址');
+                return;
+            }
+            
+            if (!flvUrl.startsWith('http://') && !flvUrl.startsWith('https://')) {
+                alert('请输入有效的FLV流地址，格式如: http://服务器地址/流路径');
+                return;
+            }
+            
+            try {
+                // 关闭现有播放器
+                stopPlayback();
+                
+                addDebugLog(`正在连接FLV流: ${flvUrl}`, 'info');
+                updateConnectionStatus(false, "正在连接...");
+                
+                // 检查浏览器是否支持flv.js
+                if (!flvjs.isSupported()) {
+                    throw new Error('您的浏览器不支持flv.js，无法播放FLV流');
+                }
+                
+                // 创建FLV播放器
+                flvPlayer = flvjs.createPlayer({
+                    type: 'flv',
+                    url: flvUrl,
+                    isLive: true
+                }, {
+                    enableWorker: false,
+                    lazyLoad: true,
+                    lazyLoadMaxDuration: 3 * 60,
+                    seekType: 'range'
+                });
+                
+                // 附加播放器到视频元素
+                flvPlayer.attachMediaElement(videoElement);
+                flvPlayer.load();
+                
+                // 监听播放事件
+                flvPlayer.play().then(() => {
+                    updateConnectionStatus(true, "FLV流已连接");
+                    addDebugLog("FLV流已连接，开始播放", 'success');
+                    
+                    // 监听视频尺寸变化，调整Canvas
+                    const checkVideoSize = () => {
+                        if (videoElement.videoWidth > 0 && videoElement.videoHeight > 0) {
+                            overlayCanvas.width = videoElement.videoWidth;
+                            overlayCanvas.height = videoElement.videoHeight;
+                            addDebugLog(`视频尺寸: ${videoElement.videoWidth}x${videoElement.videoHeight}`, 'info');
+                        } else {
+                            setTimeout(checkVideoSize, 100);
+                        }
+                    };
+                    
+                    checkVideoSize();
+                }).catch(error => {
+                    addDebugLog(`播放失败: ${error.message}`, 'error');
+                    updateConnectionStatus(false, "播放失败");
+                });
+                
+                // 监听错误事件
+                flvPlayer.on(flvjs.Events.ERROR, (errorType, errorDetail, errorInfo) => {
+                    addDebugLog(`FLV播放错误: ${errorType} - ${errorDetail}`, 'error');
+                    updateConnectionStatus(false, "播放错误");
+                });
+                
+                // 监听统计数据
+                flvPlayer.on(flvjs.Events.STATISTICS_INFO, (info) => {
+                    // 可以在这里显示播放统计信息
+                });
+                
+            } catch (error) {
+                console.error("播放失败:", error);
+                updateConnectionStatus(false, "播放失败");
+                addDebugLog(`播放失败: ${error.message}`, 'error');
+            }
+        }
+        
+        // 停止播放
+        function stopPlayback() {
+            if (flvPlayer) {
+                flvPlayer.pause();
+                flvPlayer.unload();
+                flvPlayer.detachMediaElement();
+                flvPlayer.destroy();
+                flvPlayer = null;
+                addDebugLog("FLV播放器已关闭", 'info');
+            }
+            
+            // 清除画布
+            clearDrawing();
+            
+            updateConnectionStatus(false, "未连接");
+        }
+        
+        // 绘制函数
+        function draw() {
+            // 清除画布
+            overlayCtx.clearRect(0, 0, overlayCanvas.width, overlayCanvas.height);
+            
+            // 如果没有在绘制模式，直接返回
+            if (!isDrawing && points.length === 0) return;
+            
+            // 绘制已确定的图形（如果有）
+            if (points.length > 0) {
+                // 设置已确定图形的样式
+                overlayCtx.strokeStyle = '#4CAF50';
+                overlayCtx.fillStyle = 'rgba(76, 175, 80, 0.2)';
+                overlayCtx.lineWidth = 3;
+                
+                // 绘制已确定的图形
+                overlayCtx.beginPath();
+                overlayCtx.moveTo(points[0].x, points[0].y);
+                
+                for (let i = 1; i < points.length; i++) {
+                    overlayCtx.lineTo(points[i].x, points[i].y);
+                }
+                
+                // 如果图形已完成（点数达到上限或右键完成），则闭合路径
+                if (points.length >= maxPoints || (points.length >= 3 && !isDrawing)) {
+                    overlayCtx.closePath();
+                    overlayCtx.fill();
+                }
+                
+                overlayCtx.stroke();
+            }
+            
+            // 绘制实时预览图形（已有点 + 临时点）
+            if (isDrawing && points.length > 0 && tempPoint) {
+                // 设置预览图形的样式
+                overlayCtx.strokeStyle = '#FFC107';
+                overlayCtx.fillStyle = 'rgba(255, 193, 7, 0.2)';
+                overlayCtx.lineWidth = 2;
+                overlayCtx.setLineDash([5, 5]);
+                
+                // 绘制预览图形
+                overlayCtx.beginPath();
+                overlayCtx.moveTo(points[0].x, points[0].y);
+                
+                // 连接所有已确定的点
+                for (let i = 1; i < points.length; i++) {
+                    overlayCtx.lineTo(points[i].x, points[i].y);
+                }
+                
+                // 连接到临时点
+                overlayCtx.lineTo(tempPoint.x, tempPoint.y);
+                
+                // 闭合预览图形（连接临时点到第一个点）
+                overlayCtx.closePath();
+                overlayCtx.fill();
+                overlayCtx.stroke();
+                
+                // 重置虚线样式
+                overlayCtx.setLineDash([]);
+                
+                // 绘制从最后一个已有点到临时点的连接线（更明显的虚线）
+                if (points.length > 0) {
+                    overlayCtx.beginPath();
+                    overlayCtx.moveTo(points[points.length - 1].x, points[points.length - 1].y);
+                    overlayCtx.lineTo(tempPoint.x, tempPoint.y);
+                    overlayCtx.setLineDash([5, 5]);
+                    overlayCtx.strokeStyle = '#FF5722';
+                    overlayCtx.lineWidth = 3;
+                    overlayCtx.stroke();
+                    overlayCtx.setLineDash([]);
+                }
+            }
+            
+            // 绘制所有已确定的点
+            points.forEach((point, index) => {
+                overlayCtx.fillStyle = index === 0 ? '#FF5722' : '#4CAF50';
+                overlayCtx.beginPath();
+                overlayCtx.arc(point.x, point.y, 6, 0, Math.PI * 2);
+                overlayCtx.fill();
+                
+                // 在点旁边显示序号
+                overlayCtx.fillStyle = 'white';
+                overlayCtx.font = '14px Arial';
+                overlayCtx.textAlign = 'center';
+                overlayCtx.textBaseline = 'middle';
+                overlayCtx.fillText((index + 1).toString(), point.x, point.y);
+            });
+            
+            // 绘制临时点（鼠标当前位置）
+            if (tempPoint && isDrawing) {
+                overlayCtx.fillStyle = '#FFC107';
+                overlayCtx.beginPath();
+                overlayCtx.arc(tempPoint.x, tempPoint.y, 5, 0, Math.PI * 2);
+                overlayCtx.fill();
+                
+                // 在临时点旁边显示序号
+                overlayCtx.fillStyle = '#FFC107';
+                overlayCtx.font = '14px Arial';
+                overlayCtx.textAlign = 'center';
+                overlayCtx.textBaseline = 'middle';
+                overlayCtx.fillText((points.length + 1).toString(), tempPoint.x, tempPoint.y);
+            }
+            
+            // 更新点数显示
+            pointCountDisplay.textContent = `${points.length}/${maxPoints}`;
+        }
+        
+        // 切换绘制模式
+        function toggleDrawing() {
+            isDrawing = !isDrawing;
+            
+            if (isDrawing) {
+                drawBtn.textContent = "退出绘制";
+                drawBtn.classList.add('active');
+                statusDisplay.textContent = "绘制模式：点击添加顶点，右键完成绘制";
+                points = []; // 开始新的绘制
+                tempPoint = null;
+                addDebugLog("进入绘制模式", 'info');
+            } else {
+                drawBtn.textContent = "开始绘制";
+                drawBtn.classList.remove('active');
+                statusDisplay.textContent = "准备就绪";
+                tempPoint = null;
+                
+                // 如果有点但未完成，清除
+                if (points.length > 0 && points.length < 3) {
+                    points = [];
+                    statusDisplay.textContent = "绘制已取消（至少需要3个点）";
+                    addDebugLog("绘制已取消（点数不足）", 'info');
+                } else if (points.length >= 3) {
+                    addDebugLog(`绘制完成，创建了${points.length}边形`, 'success');
+                }
+            }
+            
+            draw();
+        }
+        
+        // 清除绘制
+        function clearDrawing() {
+            points = [];
+            tempPoint = null;
+            draw();
+            statusDisplay.textContent = "绘制已清除";
+            addDebugLog("清除所有绘制点", 'info');
+        }
+        
+        // 处理Canvas点击事件
+        function handleCanvasClick(event) {
+            if (!isDrawing) return;
+            
+            // 计算点击位置在Canvas上的坐标
+            const rect = overlayCanvas.getBoundingClientRect();
+            const scaleX = overlayCanvas.width / rect.width;
+            const scaleY = overlayCanvas.height / rect.height;
+            
+            const x = (event.clientX - rect.left) * scaleX;
+            const y = (event.clientY - rect.top) * scaleY;
+            
+            // 添加新点
+            points.push({x, y});
+            addDebugLog(`添加点 #${points.length}: (${x.toFixed(0)}, ${y.toFixed(0)})`, 'info');
+            
+            // 如果达到最大点数，自动完成绘制
+            if (points.length >= maxPoints) {
+                isDrawing = false;
+                drawBtn.textContent = "开始绘制";
+                drawBtn.classList.remove('active');
+                tempPoint = null;
+                statusDisplay.textContent = `绘制完成！已创建${points.length}边形`;
+                addDebugLog(`达到最大点数，自动完成绘制`, 'success');
+            }
+            
+            draw();
+        }
+        
+        // 处理Canvas右键点击事件
+        function handleCanvasRightClick(event) {
+            if (!isDrawing) return;
+            
+            event.preventDefault(); // 阻止默认右键菜单
+            
+            // 如果有至少3个点，完成绘制
+            if (points.length >= 3) {
+                isDrawing = false;
+                drawBtn.textContent = "开始绘制";
+                drawBtn.classList.remove('active');
+                tempPoint = null;
+                statusDisplay.textContent = `绘制完成！已创建${points.length}边形`;
+                addDebugLog(`右键完成绘制，创建了${points.length}边形`, 'success');
+                draw();
+            } else {
+                statusDisplay.textContent = "至少需要3个点才能形成多边形";
+                addDebugLog("右键完成绘制失败：点数不足", 'error');
+            }
+        }
+        
+        // 处理鼠标移动事件（用于实时预览）
+        function handleCanvasMouseMove(event) {
+            if (!isDrawing) return;
+            
+            // 计算鼠标位置在Canvas上的坐标
+            const rect = overlayCanvas.getBoundingClientRect();
+            const scaleX = overlayCanvas.width / rect.width;
+            const scaleY = overlayCanvas.height / rect.height;
+            
+            const x = (event.clientX - rect.left) * scaleX;
+            const y = (event.clientY - rect.top) * scaleY;
+            
+            // 更新临时点
+            tempPoint = {x, y};
+            draw();
+        }
+        
+        // 处理鼠标离开Canvas事件
+        function handleCanvasMouseLeave() {
+            tempPoint = null;
+            draw();
+        }
+        
+        // 初始化事件监听
+        function initEventListeners() {
+            drawBtn.addEventListener('click', toggleDrawing);
+            clearBtn.addEventListener('click', clearDrawing);
+            
+            overlayCanvas.addEventListener('click', handleCanvasClick);
+            overlayCanvas.addEventListener('contextmenu', handleCanvasRightClick);
+            overlayCanvas.addEventListener('mousemove', handleCanvasMouseMove);
+            overlayCanvas.addEventListener('mouseleave', handleCanvasMouseLeave);
+            
+            // FLV控制按钮
+            startFlvBtn.addEventListener('click', playWithFlv);
+            stopFlvBtn.addEventListener('click', stopPlayback);
+            
+            // 回车键提交FLV URL
+            flvUrlInput.addEventListener('keypress', (e) => {
+                if (e.key === 'Enter') {
+                    playWithFlv();
+                }
+            });
+        }
+        
+        // 初始化应用
+        function init() {
+            initEventListeners();
+            addDebugLog("应用初始化完成", 'success');
+            addDebugLog("输入FLV流地址，然后点击'播放FLV流'", 'info');
+        }
+        
+        // 当页面加载完成后初始化应用
+        window.addEventListener('load', init);
+    </script>
+</body>
+</html>
